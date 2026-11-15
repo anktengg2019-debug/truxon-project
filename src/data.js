@@ -3,13 +3,16 @@
 
 import {
   collection,
+  doc,
   addDoc,
+  updateDoc,
   onSnapshot,
   query,
-  orderBy,
+  where,
   serverTimestamp,
 } from 'firebase/firestore';
 import { getDb } from './firebase.js';
+import { normalizeMobile } from './form-feedback.js';
 
 export const BOOKINGS_COLLECTION = 'bookings';
 
@@ -35,20 +38,49 @@ export async function createBooking(uid, data) {
     materialType: data.materialType,
     weight: Number(data.weight),
     customerName: data.customerName,
-    mobile: data.mobile,
+    mobile: normalizeMobile(data.mobile),
     status: 'pending',
     createdAt: serverTimestamp(),
   });
   return ref.id;
 }
 
-/** Subscribe to all bookings, newest first. */
-export function subscribeToBookings(onChange, onError) {
+/**
+ * Cancel a booking the signed-in user owns. Rules allow this only while the
+ * booking is still `pending`.
+ * @param {string} bookingId
+ */
+export async function cancelBooking(bookingId) {
   const db = requireDb();
-  const q = query(collection(db, BOOKINGS_COLLECTION), orderBy('createdAt', 'desc'));
+  await updateDoc(doc(db, BOOKINGS_COLLECTION, bookingId), {
+    status: 'cancelled',
+    updatedAt: serverTimestamp(),
+  });
+}
+
+/**
+ * Subscribe to the signed-in user's own bookings, newest first.
+ * The query is constrained to `ownerUid` so it satisfies firestore.rules.
+ * Sorting is done on the client to avoid a composite index.
+ * @param {string} uid
+ * @param {(bookings: object[]) => void} onChange
+ * @param {(error: Error) => void} [onError]
+ */
+export function subscribeToBookings(uid, onChange, onError) {
+  if (!uid) throw new Error('A user id is required to list bookings');
+  const db = requireDb();
+  const q = query(collection(db, BOOKINGS_COLLECTION), where('ownerUid', '==', uid));
   return onSnapshot(
     q,
-    (snap) => onChange(snap.docs.map((d) => ({ id: d.id, ...d.data() }))),
+    (snap) => {
+      const bookings = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      bookings.sort((a, b) => {
+        const at = a.createdAt?.toMillis?.() ?? 0;
+        const bt = b.createdAt?.toMillis?.() ?? 0;
+        return bt - at;
+      });
+      onChange(bookings);
+    },
     (err) => onError && onError(err),
   );
 }

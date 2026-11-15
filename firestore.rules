@@ -31,6 +31,31 @@ service cloud.firestore {
       return role in ['customer', 'transporter', 'vendor', 'driver'];
     }
 
+    function validNewBooking() {
+      return request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.status == 'pending'
+        && request.resource.data.customerName is string
+        && request.resource.data.customerName.size() > 0
+        && request.resource.data.customerName.size() < 200
+        && request.resource.data.mobile is string
+        && request.resource.data.mobile.matches('^[0-9]{10}$')
+        && request.resource.data.pickup is string
+        && request.resource.data.pickup.size() > 0
+        && request.resource.data.pickup.size() < 300
+        && request.resource.data.drop is string
+        && request.resource.data.drop.size() > 0
+        && request.resource.data.drop.size() < 300
+        && request.resource.data.vehicleType is string
+        && request.resource.data.vehicleType.size() > 0
+        && request.resource.data.vehicleType.size() < 40
+        && request.resource.data.materialType is string
+        && request.resource.data.materialType.size() > 0
+        && request.resource.data.materialType.size() < 120
+        && request.resource.data.weight is number
+        && request.resource.data.weight > 0
+        && request.resource.data.weight < 10000;
+    }
+
     // Each user owns their own profile doc.
     match /users/{uid} {
       allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
@@ -49,18 +74,38 @@ service cloud.firestore {
     // transporter/vendor/driver/admin may write positions.
     match /drivers/{driverId} {
       allow read: if isOps();
-      allow write: if hasRole(['transporter', 'vendor', 'driver', 'admin']);
+      allow write: if hasRole(['transporter', 'vendor', 'driver', 'admin'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() < 120
+        && request.resource.data.lat is number
+        && request.resource.data.lng is number
+        && request.resource.data.lat >= -90
+        && request.resource.data.lat <= 90
+        && request.resource.data.lng >= -180
+        && request.resource.data.lng <= 180
+        && request.resource.data.heading is number
+        && request.resource.data.speed is number
+        && request.resource.data.status is string
+        && request.resource.data.status.size() < 40
+        && request.resource.data.updatedAt == request.time;
     }
 
-    // Customer bookings: a signed-in customer creates bookings they own; the
-    // owner (or an admin) can read/update them. Admins can read every booking.
+    // Customer bookings. A signed-in user creates a pending booking they own.
+    // They can read their own bookings and cancel a pending one. Admins can
+    // read and update every booking. Listing requires a query constrained to
+    // ownerUid (rules are not filters).
     match /bookings/{bookingId} {
       allow read: if isOps() &&
         (resource.data.ownerUid == request.auth.uid || isAdmin());
-      allow create: if isOps() &&
-        request.resource.data.ownerUid == request.auth.uid;
-      allow update: if isOps() &&
-        (resource.data.ownerUid == request.auth.uid || isAdmin());
+      allow create: if isOps() && validNewBooking();
+      allow update: if isAdmin() || (
+        isOps()
+        && resource.data.ownerUid == request.auth.uid
+        && request.resource.data.ownerUid == resource.data.ownerUid
+        && resource.data.status == 'pending'
+        && request.resource.data.status == 'cancelled'
+      );
       allow delete: if isAdmin();
     }
 

@@ -3,7 +3,7 @@ import { getCurrentProfile, logout } from './auth.js';
 
 export async function mountUserBar(user) {
   const bar = document.getElementById('user-bar');
-  if (!bar) return;
+  if (!bar) return null;
   const nameEl = document.getElementById('user-name');
   const roleEl = document.getElementById('user-role');
   const logoutBtn = document.getElementById('logout-btn');
@@ -14,7 +14,7 @@ export async function mountUserBar(user) {
   } catch {
     // Reading the profile is best-effort for display.
   }
-  nameEl.textContent = profile?.name || user.email || 'Signed in';
+  nameEl.textContent = profile?.name || user.email || user.phoneNumber || 'Signed in';
   roleEl.textContent = profile?.role ? profile.role : '';
   bar.hidden = false;
 
@@ -26,4 +26,5 @@ export async function mountUserBar(user) {
       location.replace('/login.html');
     }
   });
+  return profile;
 }

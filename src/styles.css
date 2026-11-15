@@ -55,10 +55,19 @@ body {
   margin: 0 0 18px;
 }
 
+.nav-links {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 4px;
+}
 .nav-links a {
   color: var(--accent);
   text-decoration: none;
   font-size: 13px;
+}
+.nav-links a[hidden] {
+  display: none;
 }
 
 #map {
@@ -125,10 +134,28 @@ ul.driver-list li .dot {
 }
 ul.driver-list li .name {
   flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 ul.driver-list li .speed {
   color: var(--muted);
   font-size: 12px;
+  overflow-wrap: anywhere;
+}
+ul.driver-list li .link-btn {
+  margin-top: 0;
+  flex: none;
+}
+.booking-list-title {
+  font-size: 16px;
+  margin: 22px 0 8px;
+}
+.booking-list li {
+  cursor: default;
+  align-items: flex-start;
+}
+.booking-list li:hover {
+  border-color: var(--border);
 }
 ul.driver-list li.empty {
   justify-content: center;
@@ -146,6 +173,7 @@ form input[type='text'],
 form input[type='email'],
 form input[type='tel'],
 form input[type='password'],
+form input[type='number'],
 form select {
   width: 100%;
   padding: 9px 10px;

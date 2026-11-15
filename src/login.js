@@ -18,10 +18,16 @@ function setStatus(text, kind = 'info') {
 }
 
 function nextUrl() {
-  const params = new URLSearchParams(location.search);
-  const next = params.get('next');
-  // Only allow same-origin relative paths.
-  return next && next.startsWith('/') ? next : '/index.html';
+  const next = new URLSearchParams(location.search).get('next');
+  if (!next) return '/index.html';
+  // Reject protocol-relative and off-site targets (`//evil.com`, absolute URLs).
+  try {
+    const url = new URL(next, location.origin);
+    if (url.origin !== location.origin) return '/index.html';
+    return `${url.pathname}${url.search}${url.hash}`;
+  } catch {
+    return '/index.html';
+  }
 }
 
 function goNext() {

@@ -1,7 +1,7 @@
 import { TruckMap } from './truckMap.js';
 import { subscribeToDrivers, isFirebaseConfigured } from './firebase.js';
 import { SimulatedTruck, DEMO_ROUTE } from './simulation.js';
-import { requireUser } from './auth.js';
+import { requireUser, FLEET_ROLES } from './auth.js';
 import { mountUserBar } from './userBar.js';
 
 const statusEl = document.getElementById('status');
@@ -17,23 +17,28 @@ function setStatus(text, kind = 'info') {
 
 function renderList(drivers) {
   countEl.textContent = String(drivers.length);
+  listEl.replaceChildren();
   if (drivers.length === 0) {
-    listEl.innerHTML = '<li class="empty">No active drivers yet.</li>';
+    const empty = document.createElement('li');
+    empty.className = 'empty';
+    empty.textContent = 'No active drivers yet.';
+    listEl.append(empty);
     return;
   }
-  listEl.innerHTML = drivers
-    .map((d) => {
-      const speed = d.speed != null ? `${Math.round(d.speed)} km/h` : '—';
-      return `<li data-id="${d.id}">
-        <span class="dot"></span>
-        <span class="name">${d.name || d.id}</span>
-        <span class="speed">${speed}</span>
-      </li>`;
-    })
-    .join('');
-  listEl.querySelectorAll('li[data-id]').forEach((li) => {
-    li.addEventListener('click', () => truckMap.setFollow(li.dataset.id));
-  });
+  for (const d of drivers) {
+    const li = document.createElement('li');
+    const dot = document.createElement('span');
+    dot.className = 'dot';
+    const name = document.createElement('span');
+    name.className = 'name';
+    name.textContent = d.name || d.id;
+    const speed = document.createElement('span');
+    speed.className = 'speed';
+    speed.textContent = d.speed != null ? `${Math.round(Number(d.speed) || 0)} km/h` : '—';
+    li.append(dot, name, speed);
+    li.addEventListener('click', () => truckMap.setFollow(d.id));
+    listEl.append(li);
+  }
 }
 
 function startLiveMode() {
@@ -78,7 +83,11 @@ async function init() {
   }
   // Protected route: redirects to /login.html if not signed in.
   const user = await requireUser();
-  await mountUserBar(user);
+  const profile = await mountUserBar(user);
+  const driverLink = document.getElementById('driver-link');
+  if (driverLink && !FLEET_ROLES.includes(profile?.role)) {
+    driverLink.hidden = true;
+  }
   startLiveMode();
 }
 

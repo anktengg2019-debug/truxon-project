@@ -1,12 +1,29 @@
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 
+function safeColor(color) {
+  return /^#[0-9a-fA-F]{6}$/.test(color || '') ? color : '#1f6feb';
+}
+
+function safeHeading(heading) {
+  const n = Number(heading);
+  return Number.isFinite(n) ? n : 0;
+}
+
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
 // Inline SVG truck icon, rotated to match the driver's heading.
 function truckIcon(heading = 0, color = '#1f6feb') {
   const html = `
-    <div class="truck-marker" style="transform: rotate(${heading}deg);">
+    <div class="truck-marker" style="transform: rotate(${safeHeading(heading)}deg);">
       <svg viewBox="0 0 24 24" width="34" height="34" aria-hidden="true">
-        <path fill="${color}" stroke="#fff" stroke-width="1"
+        <path fill="${safeColor(color)}" stroke="#fff" stroke-width="1"
           d="M12 2 L18 9 L14 9 L14 21 L10 21 L10 9 L6 9 Z" />
       </svg>
     </div>`;
@@ -80,10 +97,12 @@ export class TruckMap {
   }
 
   _popupHtml(d) {
-    const speed = d.speed != null ? `${Math.round(d.speed)} km/h` : '—';
-    return `<strong>${d.name || d.id}</strong><br/>
-      Speed: ${speed}<br/>
-      Lat: ${d.lat.toFixed(5)}, Lng: ${d.lng.toFixed(5)}`;
+    const speed = d.speed != null ? `${Math.round(Number(d.speed) || 0)} km/h` : '—';
+    const lat = Number(d.lat);
+    const lng = Number(d.lng);
+    return `<strong>${escapeHtml(d.name || d.id)}</strong><br/>
+      Speed: ${escapeHtml(speed)}<br/>
+      Lat: ${lat.toFixed(5)}, Lng: ${lng.toFixed(5)}`;
   }
 
   _tick(t) {

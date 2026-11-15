@@ -27,8 +27,14 @@ import { getAuthInstance, getDb, USERS_COLLECTION } from './firebase.js';
 /** Allowed user roles. */
 export const ROLES = ['customer', 'transporter', 'vendor', 'driver', 'admin'];
 export const DEFAULT_ROLE = 'customer';
-// Roles permitted to read the live fleet / broadcast positions (driver page).
+// Roles a client may self-assign. `admin` is granted only out of band.
+export const SELF_ASSIGNABLE_ROLES = ['customer', 'transporter', 'vendor', 'driver'];
+// Roles permitted to broadcast positions (must match firestore.rules).
 export const FLEET_ROLES = ['transporter', 'vendor', 'driver', 'admin'];
+
+function roleForNewProfile(role) {
+  return SELF_ASSIGNABLE_ROLES.includes(role) ? role : DEFAULT_ROLE;
+}
 
 function requireAuth() {
   const auth = getAuthInstance();
@@ -55,7 +61,7 @@ export async function ensureUserProfile(user, extra = {}) {
   const now = serverTimestamp();
 
   if (!snap.exists()) {
-    const role = ROLES.includes(extra.role) ? extra.role : DEFAULT_ROLE;
+    const role = roleForNewProfile(extra.role);
     const name = extra.name || user.displayName || '';
     const phone = extra.phone || user.phoneNumber || '';
     const profile = {
@@ -124,13 +130,14 @@ export async function signUpWithEmailPassword(data) {
     phone: data.phone,
     role: data.role,
   });
-  // Fire-and-forget; surfacing a failure here shouldn't block signup.
+  let verificationEmailSent = false;
   try {
     await sendEmailVerification(user);
+    verificationEmailSent = true;
   } catch (err) {
     console.warn('[auth] Could not send verification email:', err?.message ?? err);
   }
-  return user;
+  return { user, verificationEmailSent };
 }
 
 /** Email + password sign-in. */
@@ -270,6 +277,7 @@ export function authErrorMessage(err) {
     'auth/invalid-verification-code': 'Incorrect code. Please try again.',
     'auth/code-expired': 'The code expired. Request a new one.',
     'auth/captcha-check-failed': 'reCAPTCHA failed. Reload the page and try again.',
+    'permission-denied': 'You do not have permission to do that.',
   };
   return map[code] || err?.message || 'Something went wrong. Please try again.';
 }

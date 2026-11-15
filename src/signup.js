@@ -3,8 +3,9 @@ import {
   signInWithGoogle,
   signUpWithEmailPassword,
   authErrorMessage,
-  ROLES,
+  SELF_ASSIGNABLE_ROLES,
 } from './auth.js';
+import { signupResultMessage } from './form-feedback.js';
 
 const statusEl = document.getElementById('auth-status');
 
@@ -44,13 +45,13 @@ document.getElementById('signup-form').addEventListener('submit', async (e) => {
   if (data.password.length < 6) {
     return setStatus('Password should be at least 6 characters.', 'error');
   }
-  if (!ROLES.includes(data.role)) {
+  if (!SELF_ASSIGNABLE_ROLES.includes(data.role)) {
     return setStatus('Choose a valid role.', 'error');
   }
   setStatus('Creating your account…');
   try {
-    await signUpWithEmailPassword(data);
-    setStatus('Account created. A verification email is on its way. Redirecting…', 'ok');
+    const result = await signUpWithEmailPassword(data);
+    setStatus(signupResultMessage(result), result.verificationEmailSent ? 'ok' : 'warn');
     location.replace('/index.html');
   } catch (err) {
     setStatus(authErrorMessage(err), 'error');
